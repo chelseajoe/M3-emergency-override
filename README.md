@@ -31,7 +31,7 @@ The emergency panel goes on the projector. One student, the **operator**, stands
 
 | Button | What it does |
 | --- | --- |
-| Options | Teams (2–10), team names, the time limit (1–20 minutes), modules per round (4, 6 or 8), which module types to use, and Reset all scores. Locked while a round is running. |
+| Options | Teams (2–10), team names, the time limit (1–20 minutes), modules per round (4, 6 or 8), which module types to use, and Reset all scores. Always available. Opening it during a round pauses the clock: **Cancel** carries on with the round, and **Save options** restarts the round for the same team with the new options. |
 | Rules | Two rules slides for the projector. Use the arrow keys or Next / Previous. |
 | Pause | Stops the clock. Resume carries on. |
 | +30 s | Adds 30 seconds during a round, or while paused. |

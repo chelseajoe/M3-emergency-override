@@ -587,6 +587,7 @@ body[data-view="manual"]::before{content:"";position:fixed;inset:0 0 auto;height
 .optgrid > *{min-width:0}
 .optfoot{display:flex;justify-content:flex-end;gap:10px;margin-top:14px;padding-top:14px;border-top:2px solid var(--line)}
 .omsg{margin:10px 0 0;color:var(--blue);font-weight:600;min-height:1.2em}
+.midnote{margin:12px 0 0;background:var(--yellow-soft);border-left:6px solid var(--hazard);padding:10px 14px;font-size:16px;border-radius:0}
 @media (max-width:760px){ .optgrid{grid-template-columns:1fr} }
 </style>
 </head>
@@ -966,8 +967,6 @@ function updateHeader(){
   $("#bPause").disabled = !(G.phase === "playing" || G.phase === "paused");
   $("#bAdd").disabled = !(G.phase === "playing" || G.phase === "paused");
   $("#bRule").disabled = G.phase !== "playing";
-  $("#bOpts").disabled = G.phase === "playing" || G.phase === "paused";
-  $("#bOpts").title = $("#bOpts").disabled ? "Finish or end the round to change options" : "";
   $("#bSound").textContent = S.sound ? "Sound on" : "Sound off";
 }
 function render(){ if (!G.p) G.p = makePuzzle(); updateHeader(); renderStage(); renderSide(); }
@@ -1040,7 +1039,7 @@ $("#v-panel").addEventListener("click", e => {
   if (b.id === "bRule") return strike("The teacher saw a broken rule!");
   if (b.id === "bAdd"){ if (G.phase === "playing") G.endsAt += 30000; else if (G.phase === "paused") G.left += 30000; else return; G.lastT = ""; toast("+30 seconds"); updateTimer(); return; }
   if (b.id === "bSound"){ S.sound = !S.sound; store.set("eo-lite-settings", S); updateHeader(); return; }
-  if (b.id === "bOpts"){ if (!b.disabled) openOptions(); return; }
+  if (b.id === "bOpts"){ openOptions(); return; }
   if (d.act === "editscores"){
     if (G.editScores){ let ok = true; document.querySelectorAll("#side [data-score]").forEach(inp => { if (!saveScoreInput(inp)) ok = false; }); if (!ok) return; }
     G.editScores = !G.editScores; renderSide(); return;
@@ -1131,10 +1130,17 @@ $("#v-panel").addEventListener("click", e => {
 /* OPTIONS */
 let DRAFT = null;
 function openOptions(){
-  DRAFT = {teams:S.teams, roundSec:S.roundSec, modCount:S.modCount, modTypes:S.modTypes.slice(), names:SC.map(x => x.name)};
+  const mid = G.phase === "playing" || G.phase === "paused";
+  const resume = G.phase === "playing";
+  if (resume) togglePause();   // the clock stops while Options is open
+  DRAFT = {teams:S.teams, roundSec:S.roundSec, modCount:S.modCount, modTypes:S.modTypes.slice(), names:SC.map(x => x.name), mid, resume};
   renderOptions(); $("#opts").hidden = false; const f = $("#oTime"); if (f) f.focus();
 }
-function closeOptions(){ $("#opts").hidden = true; DRAFT = null; }
+function closeOptions(resume = true){
+  const r = DRAFT && DRAFT.resume;
+  $("#opts").hidden = true; DRAFT = null;
+  if (resume && r && G.phase === "paused") togglePause();   // Cancel or Close carries on with the round
+}
 function renderOptions(msg){
   while (DRAFT.names.length < DRAFT.teams) DRAFT.names.push("");
   $("#opts").innerHTML = `<div class="optcard" role="dialog" aria-modal="true" aria-labelledby="optTitle">
@@ -1155,6 +1161,7 @@ function renderOptions(msg){
         <button class="linkbtn" data-o="reset">Reset all scores</button>
       </div>
     </div>
+    ${DRAFT.mid ? `<p class="midnote">A round is running, and the clock is paused. <b>Save options</b> restarts the round for ${esc(nm(G.team))} with the new options. <b>Cancel</b> carries on with the round.</p>` : ""}
     <p class="omsg" role="status">${esc(msg || "")}</p>
     <div class="optfoot"><button class="btn" data-o="cancel">Cancel</button><button class="btn primary" data-o="save">Save options</button></div></div>`;
 }
@@ -1190,9 +1197,11 @@ $("#opts").addEventListener("click", e => {
     if (!readDraftTime()) return;
     Object.assign(S, {teams:DRAFT.teams, roundSec:DRAFT.roundSec, modCount:DRAFT.modCount, modTypes:DRAFT.modTypes}); cleanSettings();
     fixScores(); DRAFT.names.slice(0, S.teams).forEach((n, i) => SC[i].name = String(n || "").trim().slice(0, 20)); store.set("eo-lite-scores", SC);
+    const mid = DRAFT.mid;
     if (G.team >= S.teams) G.team = 0;
-    closeOptions(); toast("Options saved");
-    if (G.phase === "ready") newRound(); else render();
+    closeOptions(false);
+    if (mid){ newRound(); toast("Options saved. The round restarted: press Start when you’re ready."); }
+    else { toast("Options saved"); if (G.phase === "ready") newRound(); else render(); }
   }
 });
 addEventListener("keydown", e => { if (e.key === "Escape" && !$("#opts").hidden) closeOptions(); });
