@@ -63,9 +63,14 @@ The emergency panel goes on the projector. One student, the **operator**, stands
 
 ## What changes every round
 
-- **Modules:** which ones appear, from the types you checked, and where they are on the panel.
-- **Puzzles:** inside every module: the disaster, the light colors, the room, the button word, the rule broken, the wires, the emergency and the symbols.
-- **The manual:** never changes, so it always matches.
+Everything comes from the printed manual. Only which options appear, and in which order, changes.
+
+- **Modules take turns.** The module types used least so far are picked first, so with 4 modules per round every type comes up equally often.
+- **No repeats.** Every module draws its puzzle like a shuffled deck: each option in the manual comes up once before any option repeats, and a new deck never starts with the option that just came up. So nothing appears in two rounds in a row: not the disaster, light color, room, button word, rule broken, emergency or symbol column.
+- **The wire rules take turns,** so the answer isn’t always “cut the second wire.”
+- **The symbol pictures change** even when a column comes up again.
+- **Positions change:** where the modules are on the panel and the order of the supply keys change every round.
+- **Saved on this laptop:** the decks are saved in the browser, so the variety carries on from one lesson to the next.
 
 ## The eight modules
 

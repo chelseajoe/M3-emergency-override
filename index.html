@@ -678,7 +678,7 @@ const SAY = {
   lock:["“The light is …”","“May I …?”","“Can I …?”"],
   room:["“The details are …”","“The door is …”","“It’s next to the …”"],
   button:["“The button says …”","“The light is … now.”","“When should I press it?”"],
-  fine:["“Someone is …”","“The person is a child / an adult.”","“How much is the fine?”"],
+  fine:["“Someone is …”","“They broke a rule.”","“How much is the fine?”"],
   wires:["“There are … wires.”","“The first wire is …”","“Which wire should I cut?”"],
   phone:["“There is an emergency!”","“Who should I call?”","“What number should I dial?”"],
   sym:["“I can see a … and a …”","“It looks like a …”","“Which one first?”"]
@@ -812,25 +812,69 @@ function timerSVG(ms){
 let G = {phase:"ready", team:0, p:null, solved:{}, strikes:0, endsAt:0, left:S.roundSec * 1000, picked:[], wrong:null, on:{}, asking:null, code:"", lamp:"red",
   focus:"none", lastHalf:null, lastT:"", fineAmt:0, cut:{}, dial:"", symPressed:[], asks:[], score:0, why:"", editScores:false};
 let lampTimer = null;
+/* NO-REPEAT PICKING
+   The options are exactly the ones in the printed manual. Each list is used like a shuffled deck:
+   every option comes up once before any repeats, and a new deck never starts with the option
+   that just came up. The decks are saved in this browser, so variety carries on between lessons. */
+let BAGS = store.get("eo-lite-bags", {});
+function bagPick(name, n){
+  let b = BAGS[name];
+  if (!b || b.n !== n || !Array.isArray(b.left) || !b.left.length){
+    const last = b && b.n === n ? b.last : null;
+    const order = shuffle([...Array(n).keys()]);
+    if (n > 1 && order[0] === last){ [order[0], order[1]] = [order[1], order[0]]; }
+    b = {n, left:order, last};
+  }
+  const i = b.left.shift(); b.last = i; BAGS[name] = b; store.set("eo-lite-bags", BAGS);
+  return i;
+}
+const bagItem = (name, list) => list[bagPick(name, list.length)];
+/* Module types take turns: the ones used least so far are picked first. */
 function pickMods(){
   let types = (S.modTypes || MODS.map(m => m.k)).filter(k => MODN[k]);
   const count = S.modCount || 4;
   if (types.length < count) types = types.concat(shuffle(MODS.map(m => m.k).filter(k => !types.includes(k))).slice(0, count - types.length));
-  const chosen = shuffle(types).slice(0, count);
+  const use = store.get("eo-lite-moduse", {});
+  const chosen = shuffle(types).sort((a, b) => (use[a] || 0) - (use[b] || 0)).slice(0, count);
+  chosen.forEach(k => use[k] = (use[k] || 0) + 1); store.set("eo-lite-moduse", use);
   return MODS.map(m => m.k).filter(k => chosen.includes(k));
 }
+/* Which of the 4 wire rules in the manual applies (0 to 3). Rounds take turns between the rules,
+   so the answer isn't always "cut the second wire". */
+function wireRule(w){ const n = w.length; if (!w.includes("red")) return 0; if (w[n - 1] === "white") return 1; if (w.filter(c => c === "blue").length > 1) return 2; return 3; }
+function makeWires(rule){
+  for (let t = 0; t < 2000; t++){
+    const n = 3 + Math.floor(Math.random() * 3);
+    const w = Array.from({length:n}, () => pick(Object.keys(WIRECOL)));
+    if (rule == null || wireRule(w) === rule) return w;
+  }
+  return ["red","yellow","black"];
+}
+/* Symbol keypad: the column takes turns, and the 4 pictures change. A set of 4 is never
+   repeated from the last time that column came up. */
+function makeSym(col){
+  const last = (store.get("eo-lite-symlast", {}))[col];
+  let pickd;
+  for (let t = 0; t < 50; t++){ pickd = shuffle(SYMCOLS[col]).slice(0, 4); if (pickd.slice().sort().join() !== last) break; }
+  const sl = store.get("eo-lite-symlast", {}); sl[col] = pickd.slice().sort().join(); store.set("eo-lite-symlast", sl);
+  return {col, shown:shuffle(pickd), order:SYMCOLS[col].filter(x => pickd.includes(x))};
+}
 function makePuzzle(){
+  const mods = pickMods(), has = k => mods.includes(k);
   const fr = shuffle(FRAMES);
-  const nW = 3 + Math.floor(Math.random() * 3);
-  const col = Math.floor(Math.random() * 3);
-  const symPick = shuffle(SYMCOLS[col]).slice(0, 4);
+  const col = has("sym") ? bagPick("symcol", SYMCOLS.length) : Math.floor(Math.random() * SYMCOLS.length);
   return {
-    mods: shuffle(pickMods()),
-    d:pick(DIS), light:pick(Object.keys(PERM)), frames:{keep:fr[0], shut:fr[1], delay:fr[2]}, room:pick(ROOMS), btn:pick(Object.keys(BTN)), bcol:pick(BCOL), items:shuffle(Object.keys(ITEMS)),
-    fine:pick(FINES),
-    wires:Array.from({length:nW}, () => pick(Object.keys(WIRECOL))),
-    call:pick(CALLS),
-    sym:{col, shown:shuffle(symPick), order:SYMCOLS[col].filter(x => symPick.includes(x))}
+    mods: shuffle(mods),
+    d: has("kit") ? bagItem("dis", DIS) : pick(DIS),
+    light: has("lock") ? bagItem("light", Object.keys(PERM)) : pick(Object.keys(PERM)),
+    frames: {keep:fr[0], shut:fr[1], delay:fr[2]},
+    room: has("room") ? bagItem("room", ROOMS) : pick(ROOMS),
+    btn: has("button") ? bagItem("btn", Object.keys(BTN)) : pick(Object.keys(BTN)),
+    bcol: pick(BCOL), items: shuffle(Object.keys(ITEMS)),
+    fine: has("fine") ? bagItem("fine", FINES) : pick(FINES),
+    wires: makeWires(has("wires") ? bagPick("wirerule", 4) : null),
+    call: has("phone") ? bagItem("call", CALLS) : pick(CALLS),
+    sym: has("sym") ? makeSym(col) : (() => { const sp = shuffle(SYMCOLS[col]).slice(0, 4); return {col, shown:shuffle(sp), order:SYMCOLS[col].filter(x => sp.includes(x))}; })()
   };
 }
 const fineDue = p => p.fine.fine;
